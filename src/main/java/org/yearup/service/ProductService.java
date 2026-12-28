@@ -1,5 +1,6 @@
 package org.yearup.service;
 
+import lombok.AllArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.yearup.models.Product;
 import org.yearup.repository.ProductRepository;
@@ -8,14 +9,10 @@ import java.math.BigDecimal;
 import java.util.List;
 
 @Service
+@AllArgsConstructor
 public class ProductService
 {
     private final ProductRepository productRepository;
-
-    public ProductService(ProductRepository productRepository)
-    {
-        this.productRepository = productRepository;
-    }
 
     public List<Product> search(Integer categoryId, BigDecimal minPrice, BigDecimal maxPrice, String subCategory)
     {

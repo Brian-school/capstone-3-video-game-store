@@ -1,6 +1,7 @@
 package org.yearup.models.authentication;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import lombok.Setter;
 import org.yearup.models.User;
 
 /*
@@ -9,6 +10,7 @@ import org.yearup.models.User;
     pass to the server for a login endpoint, and TokenDto represents the object that's returned from the server
     to the client from a login endpoint.
  */
+@Setter
 public class LoginResponseDto {
 
     private String token;
@@ -24,16 +26,9 @@ public class LoginResponseDto {
         return token;
     }
 
-    void setToken(String token) {
-        this.token = token;
-    }
-
     @JsonProperty("user")
     public User getUser() {
         return user;
     }
 
-    public void setUser(User user) {
-        this.user = user;
-    }
 }

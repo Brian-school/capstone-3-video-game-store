@@ -1,7 +1,7 @@
 package org.yearup.controllers;
 
 import jakarta.validation.Valid;
-
+import lombok.AllArgsConstructor;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -27,6 +27,7 @@ import org.yearup.security.jwt.TokenProvider;
 @RestController
 @CrossOrigin
 @PreAuthorize("permitAll()")
+@AllArgsConstructor
 public class AuthenticationController {
 
     private final TokenProvider tokenProvider;
@@ -34,12 +35,6 @@ public class AuthenticationController {
     private UserService userService;
     private ProfileService profileService;
 
-    public AuthenticationController(TokenProvider tokenProvider, AuthenticationManager authenticationManager, UserService userService, ProfileService profileService) {
-        this.tokenProvider = tokenProvider;
-        this.authenticationManager = authenticationManager;
-        this.userService = userService;
-        this.profileService = profileService;
-    }
 
     @RequestMapping(value = "/login", method = RequestMethod.POST)
     public ResponseEntity<LoginResponseDto> login(@Valid @RequestBody LoginDto loginDto) {

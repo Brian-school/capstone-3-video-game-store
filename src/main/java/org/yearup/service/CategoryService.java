@@ -1,5 +1,6 @@
 package org.yearup.service;
 
+import lombok.AllArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.yearup.models.Category;
 import org.yearup.repository.CategoryRepository;
@@ -7,14 +8,11 @@ import org.yearup.repository.CategoryRepository;
 import java.util.List;
 
 @Service
+@AllArgsConstructor
 public class CategoryService
 {
     private final CategoryRepository categoryRepository;
 
-    public CategoryService(CategoryRepository categoryRepository)
-    {
-        this.categoryRepository = categoryRepository;
-    }
 
     public List<Category> getAllCategories()
     {

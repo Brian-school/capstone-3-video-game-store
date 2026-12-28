@@ -1,5 +1,6 @@
 package org.yearup.service;
 
+import lombok.AllArgsConstructor;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.yearup.models.User;
@@ -8,14 +9,10 @@ import org.yearup.repository.UserRepository;
 import java.util.List;
 
 @Service
+@AllArgsConstructor
 public class UserService
 {
     private final UserRepository userRepository;
-
-    public UserService(UserRepository userRepository)
-    {
-        this.userRepository = userRepository;
-    }
 
     public List<User> getAll()
     {

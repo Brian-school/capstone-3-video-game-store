@@ -1,5 +1,6 @@
 package org.yearup.controllers;
 
+import lombok.AllArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -12,16 +13,12 @@ import java.math.BigDecimal;
 import java.util.List;
 
 @RestController
-@RequestMapping("products")
+@RequestMapping("/products")
 @CrossOrigin
+@AllArgsConstructor
 public class ProductsController
 {
     private final ProductService productService;
-
-    public ProductsController(ProductService productService)
-    {
-        this.productService = productService;
-    }
 
     @GetMapping("")
     @PreAuthorize("permitAll()")
