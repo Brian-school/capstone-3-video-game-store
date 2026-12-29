@@ -9,7 +9,7 @@ import java.math.BigDecimal;
 @Table(name = "products")
 @Getter @Setter
 @NoArgsConstructor @AllArgsConstructor
-@ToString
+@ToString @EqualsAndHashCode
 public class Product
 {
     @Id
