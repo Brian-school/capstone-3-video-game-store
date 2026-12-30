@@ -8,8 +8,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 @Getter @Setter
-public class ShoppingCart
-{
+public class ShoppingCart {
     private Map<Integer, ShoppingCartItem> items = new HashMap<>();
 
     public boolean contains(int productId)

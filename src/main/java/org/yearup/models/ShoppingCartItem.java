@@ -20,8 +20,7 @@ public class ShoppingCartItem
         return this.product.getProductId();
     }
 
-    public BigDecimal getLineTotal()
-    {
+    public BigDecimal getLineTotal() {
         BigDecimal basePrice = product.getPrice();
         BigDecimal subTotal = basePrice.multiply(BigDecimal.valueOf(this.quantity));
         BigDecimal discountAmount = subTotal.multiply(discountPercent);
