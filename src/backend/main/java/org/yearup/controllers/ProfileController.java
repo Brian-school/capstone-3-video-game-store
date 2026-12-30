@@ -10,11 +10,11 @@ import org.yearup.service.UserService;
 
 import java.security.Principal;
 import java.util.NoSuchElementException;
-import java.util.Optional;
 
 @RestController
 @RequestMapping("/profile")
 @PreAuthorize("isAuthenticated()")
+@CrossOrigin
 @AllArgsConstructor
 public class ProfileController {
 

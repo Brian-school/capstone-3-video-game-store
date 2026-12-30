@@ -4,11 +4,9 @@ import lombok.AllArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.yearup.models.*;
 import org.yearup.repository.OrderRepository;
-import org.yearup.repository.ProductRepository;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.util.Map;
 import java.util.NoSuchElementException;
 
 @Service

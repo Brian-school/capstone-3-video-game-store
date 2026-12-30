@@ -4,6 +4,7 @@ import lombok.AllArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -19,6 +20,7 @@ import static java.lang.IO.println;
 @RestController
 @RequestMapping("/orders")
 @PreAuthorize("isAuthenticated()")
+@CrossOrigin
 @AllArgsConstructor
 public class OrderController {
 
@@ -35,7 +37,9 @@ public class OrderController {
             println(e.getMessage());
             return ResponseEntity.notFound().build();
         } catch (InstantiationException e) {
-            return new ResponseEntity<>(HttpStatus.BAD_REQUEST);
+            // this will only happen if for some reason the product data for a product which the user has in their
+            // order is not available
+            return new ResponseEntity<>(HttpStatus.FAILED_DEPENDENCY);
         }
     }
 }

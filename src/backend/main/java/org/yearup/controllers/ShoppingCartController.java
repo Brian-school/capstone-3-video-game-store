@@ -19,13 +19,13 @@ import java.util.NoSuchElementException;
 @RestController
 @RequestMapping("/cart")
 @PreAuthorize("isAuthenticated()")
+@CrossOrigin
 @AllArgsConstructor
 public class ShoppingCartController
 {
     // a shopping cart controller depends on the service layer
     private ShoppingCartService shoppingCartService;
     private UserService userService;
-
 
 
     // each method in this controller requires a Principal object as a parameter
