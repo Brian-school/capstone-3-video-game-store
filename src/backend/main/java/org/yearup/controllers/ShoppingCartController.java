@@ -43,9 +43,14 @@ public class ShoppingCartController
     @PostMapping("/products/{productID}")
     public ResponseEntity<ShoppingCart> addToCart (@PathVariable int productID, Principal principal) {
         int userId = getUserIdFromPrincipal(principal);
+        try {
+            ShoppingCart shoppingCart = shoppingCartService.addToCart(productID, userId);
+            return new ResponseEntity<>(shoppingCart, HttpStatus.CREATED);
+        } catch (IllegalAccessError e) {
+            // user requested an item which is out of stock
+            return ResponseEntity.badRequest().build();
+        }
 
-        ShoppingCart shoppingCart = shoppingCartService.addToCart(productID, userId);
-        return new ResponseEntity<>(shoppingCart, HttpStatus.CREATED);
     }
 
     // add a PUT method to update an existing product in the cart - the url should be
@@ -61,7 +66,11 @@ public class ShoppingCartController
             ShoppingCart shoppingCart = shoppingCartService.updateCart(shoppingCartItem, userId, productID);
             return ResponseEntity.ok(shoppingCart);
         } catch (NoSuchElementException e) {
+            // shopping cart item does not exist
             return ResponseEntity.notFound().build();
+        } catch (IllegalAccessError e) {
+            // when a user requests more stock than is available, tell them so
+            return ResponseEntity.badRequest().build();
         }
     }
 
