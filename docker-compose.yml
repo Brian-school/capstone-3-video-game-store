@@ -1,0 +1,33 @@
+# Start everything:             docker compose up --build
+# Reset the database as well:   docker compose down -v
+services:
+  app:
+    build: .
+    ports:
+      - "8080:8080" # the frontend calls localhost:8080 (see src/frontend/js/config.js)
+    environment:
+      # These override application.properties.
+      SPRING_DATASOURCE_URL: jdbc:mysql://db:3306/videogamestore?allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: capstone
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: capstone # only reachable by the app container
+    volumes:
+      - db-data:/var/lib/mysql
+      # Creates the tables and sample data the first time the database starts.
+      - ./database/create_database_videogamestore.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      # 127.0.0.1 rather than localhost, so it stays unhealthy until the setup script is done.
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-pcapstone"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  db-data:
