@@ -22,7 +22,7 @@ class ProductRepositoryTest
     public void getById_shouldReturn_theCorrectProduct()
     {
         // arrange
-        int productId = 1;
+        int productId = productRepository.findAll().getFirst().getProductId();
 
         // act
         Product actual = productRepository.findById(productId).orElse(null);
