@@ -37,8 +37,7 @@ public class OrderController {
             println(e.getMessage());
             return ResponseEntity.notFound().build();
         } catch (InstantiationException e) {
-            // this will only happen if for some reason the product data for a product which the user has in their
-            // order is not available
+            // this will only happen if for some reason the user tries to check out with a cart that is empty
             return new ResponseEntity<>(HttpStatus.FAILED_DEPENDENCY);
         }
     }
