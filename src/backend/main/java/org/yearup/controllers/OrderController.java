@@ -34,6 +34,7 @@ public class OrderController {
         try {
             return new ResponseEntity<>(orderService.createOrder(userId), HttpStatus.CREATED);
         } catch (NoSuchElementException e) {
+            // product does not exist in the database
             println(e.getMessage());
             return ResponseEntity.notFound().build();
         } catch (InstantiationException e) {

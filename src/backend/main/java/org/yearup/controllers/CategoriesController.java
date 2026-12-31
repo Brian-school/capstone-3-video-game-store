@@ -52,9 +52,8 @@ public class CategoriesController
         return new ResponseEntity<>(newCategory, HttpStatus.CREATED);
     }
 
-    // add annotation to ensure that only an ADMIN can call this function
     @PutMapping("/{id}")
-    @PreAuthorize("hasRole('ROLE_ADMIN')")
+    @PreAuthorize("hasRole('ROLE_ADMIN')") // only admins can modify categories
     public ResponseEntity<Category> updateCategory(
             @PathVariable int id,
             @RequestBody Category category)
@@ -65,7 +64,7 @@ public class CategoriesController
 
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasRole('ROLE_ADMIN')")
+    @PreAuthorize("hasRole('ROLE_ADMIN')") // only admins can modify categories
     public ResponseEntity<Void> deleteCategory(@PathVariable int id)
     {
         categoryService.delete(id);

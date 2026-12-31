@@ -15,7 +15,7 @@ import java.time.LocalDate;
 @AllArgsConstructor
 @NoArgsConstructor
 public class Order {
-
+    // based on the preexisting table in the database
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private int orderId;

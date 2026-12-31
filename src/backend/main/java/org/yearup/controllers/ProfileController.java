@@ -30,6 +30,7 @@ public class ProfileController {
             Profile p = profileService.getProfile(userId);
             return ResponseEntity.ok(p);
         } catch (NoSuchElementException e) {
+            // profile doesn't exist
             return ResponseEntity.notFound().build();
         }
     }
@@ -42,6 +43,7 @@ public class ProfileController {
             Profile updated = profileService.updateProfile(userId, profile);
             return ResponseEntity.ok(updated);
         } catch (NoSuchElementException e) {
+            // profile doesn't exist
             return ResponseEntity.notFound().build();
         }
     }
