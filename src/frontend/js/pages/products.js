@@ -14,6 +14,8 @@ const option = (value, label, selected) =>
 export async function show(root, { params }) {
   const [everything, categories] = await Promise.all([api.products(), api.categories()]);
   const get = key => params.get(key) ?? '';
+  // On a category's own page the category is fixed, so there is no menu to change it.
+  const tab = categories.find(c => String(c.categoryId) === get('cat'));
 
   root.innerHTML = html`
     <div class="page">
@@ -21,16 +23,18 @@ export async function show(root, { params }) {
       <div class="shop">
         <form class="filters" aria-label="Filter products"><details><summary>Filters</summary>
           <label class="field"><span>Search</span><input type="search" name="q" value="${get('q')}"></label>
-          <label class="field"><span>Category</span><select name="cat">
-            ${option('', 'All categories', get('cat'))}
-            ${categories.map(c => option(String(c.categoryId), c.name, get('cat')))}</select></label>
+          ${tab
+            ? html`<input type="hidden" name="cat" value="${tab.categoryId}">`
+            : html`<label class="field"><span>Category</span><select name="cat">
+              ${option('', 'All categories', '')}
+              ${categories.map(c => option(String(c.categoryId), c.name, ''))}</select></label>`}
           <label class="field"><span>Genre or type</span><select name="subCategory"></select></label>
           <div class="price-range">
             ${field('minPrice', 'Min price', get('minPrice'), html`type="number" min="0" step="0.01" placeholder="$0"`)}
             ${field('maxPrice', 'Max price', get('maxPrice'), html`type="number" min="0" step="0.01" placeholder="Any"`)}
           </div>
           <label class="check"><input type="checkbox" name="featured" value="1" ${get('featured') && html`checked`}> Featured only</label>
-          <a class="btn btn-block" href="#/products" id="reset">Clear Filters</a></details>
+          <a class="btn btn-block" href="#/products${tab && `?cat=${tab.categoryId}`}" id="reset">Clear Filters</a></details>
         </form>
         <section aria-label="Results">
           <div class="results-bar">
