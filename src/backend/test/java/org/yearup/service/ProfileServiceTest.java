@@ -72,14 +72,14 @@ public class ProfileServiceTest {
         Profile actual = profileService.updateProfile(1, changes);
         // assert
         assertEquals(1, actual.getUserId());
-        assertEquals("Jane", actual.getFirstName());
-        assertEquals("Smith", actual.getLastName());
-        assertEquals("111-111-1111", actual.getPhone());
-        assertEquals("jane@example.com", actual.getEmail());
-        assertEquals("5678 Other St", actual.getAddress());
-        assertEquals("Elsewhere", actual.getCity());
-        assertEquals("CA", actual.getState());
-        assertEquals("99999", actual.getZip());
+        assertEquals(changes.getFirstName(), actual.getFirstName());
+        assertEquals(changes.getLastName(), actual.getLastName());
+        assertEquals(changes.getPhone(), actual.getPhone());
+        assertEquals(changes.getEmail(), actual.getEmail());
+        assertEquals(changes.getAddress(), actual.getAddress());
+        assertEquals(changes.getCity(), actual.getCity());
+        assertEquals(changes.getState(), actual.getState());
+        assertEquals(changes.getZip(), actual.getZip());
     }
 
     @Test
