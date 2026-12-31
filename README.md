@@ -18,7 +18,6 @@ This starts the frontend, backend and database together. You only need Docker wi
 
 3. Open <http://localhost:8080>.
 
-The database is created with sample data the first time it starts.
 
 - **Stop:** press `Ctrl+C`, or run `docker compose down`. Your data is kept.
 - **Start over with a fresh database:** run `docker compose down -v`. This deletes all accounts, carts and orders.
