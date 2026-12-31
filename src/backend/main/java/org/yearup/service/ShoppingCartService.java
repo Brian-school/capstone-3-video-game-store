@@ -27,7 +27,7 @@ public class ShoppingCartService
         return buildCart(userId);
     }
 
-    public ShoppingCart addToCart(int productId, int userId) {
+    public ShoppingCart addToCart(int productId, int userId) throws IllegalAccessError{
         CartItem item = shoppingCartRepository.findByUserIdAndProductId(userId, productId);
 
         // items in a shopping cart are saved as individual cartItem objects in the database (as rows)
@@ -37,9 +37,14 @@ public class ShoppingCartService
             item = new CartItem();
             item.setUserId(userId);
             item.setProductId(productId);
-            item.setQuantity(1);
-        } else {
+            item.setQuantity(0);
+        }
+
+        if (productService.getById(productId).getStock() > item.getQuantity()) {
             item.setQuantity(item.getQuantity() + 1);
+        } else {
+            // not enough stock for the user to add one
+            throw new IllegalAccessError();
         }
 
         shoppingCartRepository.save(item);
@@ -48,6 +53,7 @@ public class ShoppingCartService
 
     @Transactional
     public ShoppingCart clearCart(int userId) {
+        // should delete every item associated with the user
         shoppingCartRepository.deleteByUserId(userId);
         return buildCart(userId);
     }
@@ -70,15 +76,20 @@ public class ShoppingCartService
     }
 
 
-    public ShoppingCart updateCart(ShoppingCartItem shoppingCartItem, int userId, int productID) throws NoSuchElementException {
+    public ShoppingCart updateCart(ShoppingCartItem shoppingCartItem, int userId, int productID)
+            throws NoSuchElementException, IllegalAccessError {
         CartItem item = shoppingCartRepository.findByUserIdAndProductId(userId, productID);
 
-        // at time of writing, i'm not sure how the front end handles the updating of items in the shopping cart,
-        // but if somehow an item sneaks in that isn't registered in the database we can just create it
+        // if the item isn't already in the cart, we shouldn't be able to update it
         if (item == null) {
             throw new NoSuchElementException();
-        } else {
+        }
+
+        // quantity check, shouldnt be able to put more on the cart than what is available
+        if (productService.getById(productID).getStock() >= shoppingCartItem.getQuantity()) {
             item.setQuantity(shoppingCartItem.getQuantity());
+        } else {
+            throw new IllegalAccessError();
         }
 
         shoppingCartRepository.save(item);
