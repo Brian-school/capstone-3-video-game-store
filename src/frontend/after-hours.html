@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>After Hours: Dust Bunny Defense</title>
+<style>
+  :root { --night:#16242b; --panel:#20343c; --edge:#36525c; --cream:#f4ead2; --dim:#a9bbb7; --amber:#f0b03f; --coral:#e8694a; --mint:#7fd1ae; }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; background:var(--night); color:var(--cream); font:16px/1.4 "Trebuchet MS","Segoe UI",sans-serif; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:14px; }
+  header { width:100%; max-width:1290px; display:flex; flex-wrap:wrap; gap:6px 26px; align-items:baseline; margin-bottom:10px; }
+  h1 { font-size:1.35rem; margin:0; margin-right:auto; }
+  h1 small { color:var(--amber); font-weight:400; font-size:1rem; margin-left:6px; }
+  .stat { color:var(--dim); } .stat b { color:var(--cream); font-size:1.2rem; margin-left:4px; font-variant-numeric:tabular-nums; }
+  #game { width:100%; max-width:1290px; display:grid; grid-template-columns:minmax(0,1fr) 300px; gap:14px; align-items:start; }
+  #stage { position:relative; }
+  canvas { display:block; width:100%; height:auto; border-radius:10px; touch-action:manipulation; cursor:crosshair; }
+  aside { display:flex; flex-direction:column; gap:8px; }
+  button { font:inherit; color:var(--cream); background:var(--panel); border:2px solid var(--edge); border-radius:8px; padding:8px 12px; cursor:pointer; }
+  button:hover:not(:disabled) { border-color:var(--dim); }
+  button:focus-visible { outline:3px solid var(--mint); outline-offset:2px; }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  .tool { display:grid; grid-template-columns:38px 1fr auto; gap:0 10px; align-items:center; text-align:left; width:100%; }
+  .tool canvas { width:38px; height:38px; grid-row:span 2; cursor:inherit; }
+  .tool span { font-size:.8rem; color:var(--dim); grid-column:2 / 4; line-height:1.25; }
+  .tool[aria-pressed=true] { border-color:var(--amber); background:#2c444d; }
+  .price { color:var(--amber); }
+  .go { background:var(--amber); border-color:var(--amber); color:#2a1d05; font-weight:700; }
+  .row { display:flex; gap:8px; } .row button { flex:1; padding:8px 4px; font-size:.92rem; }
+  #info { min-height:118px; background:var(--panel); border-radius:8px; padding:10px 12px; font-size:.92rem; }
+  #info strong { display:block; font-size:1.05rem; } #info p { margin:2px 0 8px; color:var(--dim); }
+  #overlay { position:absolute; inset:0; display:grid; place-items:center; background:rgb(12 20 24 / .82); border-radius:10px; text-align:center; padding:16px; overflow:auto; }
+  #overlay[hidden] { display:none; }
+  #overlay h2 { font-size:clamp(1.3rem,3vw,2.1rem); margin:0 0 8px; } #overlay p { max-width:46ch; margin:0 auto 14px; }
+  footer { color:var(--dim); font-size:.85rem; margin-top:10px; text-align:center; }
+  #tools { display:grid; gap:8px; }
+  @media (max-width:860px) { body { justify-content:flex-start; } #game { grid-template-columns:minmax(0,1fr); } #tools { grid-template-columns:repeat(2,minmax(0,1fr)); } .tool { padding:8px; gap:0 6px; font-size:.86rem; } .tool span { display:none; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>After Hours <small>Dust Bunny Defense</small></h1>
+  <span class="stat">Shine<b id="shine"></b></span>
+  <span class="stat">Tips<b id="cash"></b></span>
+  <span class="stat">Wave<b id="wave"></b></span>
+</header>
+<div id="game">
+  <div id="stage">
+    <canvas id="board" width="960" height="600" aria-label="Store floor. Place gadgets beside the dusty trail."></canvas>
+    <div id="overlay"><div><h2 id="o-title"></h2><p id="o-text"></p><button class="go" id="o-button" type="button"></button></div></div>
+  </div>
+  <aside>
+    <div id="tools"></div>
+    <div id="info" aria-live="polite"></div>
+    <button class="go" id="start" type="button">Start wave (Space)</button>
+    <div class="row">
+      <button id="pause" type="button">Pause</button>
+      <button id="speed" type="button">Speed 1x</button>
+      <button id="sound" type="button">Sound on</button>
+    </div>
+  </aside>
+</div>
+<footer>The store is closed for the night. Reload the page to open it again.</footer>
+
+<script>
+(() => {
+'use strict';
+const $ = id => document.getElementById(id);
+const board = $('board'), g = board.getContext('2d');
+const W = 960, H = 600, TAU = Math.PI * 2, LAST_WAVE = 15, TRAIL = 21;
+
+/* ---------- the store floor ---------- */
+const TRAIL_POINTS = [[-30, 505], [165, 505], [165, 105], [410, 105], [410, 430], [610, 430], [610, 170], [850, 170], [850, 480]];
+const SHELVES = [[245, 185, 86, 330], [478, 70, 66, 290], [690, 255, 78, 260], [30, 60, 62, 330]];
+const REGISTER = [805, 480, 92, 72];
+
+const segments = [];
+let trailLength = 0;
+for (let i = 1; i < TRAIL_POINTS.length; i++) {
+  const [x1, y1] = TRAIL_POINTS[i - 1], [x2, y2] = TRAIL_POINTS[i];
+  const length = Math.hypot(x2 - x1, y2 - y1);
+  segments.push({ x1, y1, dx: (x2 - x1) / length, dy: (y2 - y1) / length, length, start: trailLength });
+  trailLength += length;
+}
+function pointAt(distance) {
+  const s = segments.findLast(seg => seg.start <= distance) ?? segments[0];
+  const along = distance - s.start;
+  return { x: s.x1 + s.dx * along, y: s.y1 + s.dy * along };
+}
+function distanceToTrail(x, y) {
+  return Math.min(...segments.map(s => {
+    const t = Math.max(0, Math.min(s.length, (x - s.x1) * s.dx + (y - s.y1) * s.dy));
+    return Math.hypot(x - s.x1 - s.dx * t, y - s.y1 - s.dy * t);
+  }));
+}
+const nearRect = (x, y, [rx, ry, rw, rh], pad) => x > rx - pad && x < rx + rw + pad && y > ry - pad && y < ry + rh + pad;
+
+/* ---------- gadgets and dust ---------- */
+const GADGETS = {
+  duster: { name: 'Air Duster', cost: 120, range: 115, damage: 1.5, wait: .5, text: 'Quick puffs that blow dust backwards.' },
+  mat: { name: 'Sticky Mat', cost: 170, range: 82, damage: 1.2, wait: .5, slow: .55, text: 'Slows all dust nearby and wears it down.' },
+  coil: { name: 'Static Coil', cost: 260, range: 125, damage: 4, wait: 1.1, jumps: 3, text: 'Sparks jump between targets. Double on damp lint.' },
+  vac: { name: 'Robo Vac', cost: 320, range: 68, damage: 11, wait: 0, text: 'Drives in circles and vacuums what it touches.' },
+  woofer: { name: 'Subwoofer', cost: 430, range: 100, damage: 6, wait: 1.7, text: 'A bass thump hits everything in range.' },
+};
+const DUST = {
+  speck: { name: 'speck', hp: 2, speed: 78, r: 8, tips: 3, mess: 1, color: '#c9c0ae' },
+  bunny: { name: 'dust bunny', hp: 7, speed: 52, r: 13, tips: 5, mess: 2, color: '#aaa39a' },
+  tumbler: { name: 'tumbler', hp: 6, speed: 112, r: 11, tips: 6, mess: 2, color: '#d4a373' },
+  damp: { name: 'damp lint', hp: 30, speed: 44, r: 15, tips: 11, mess: 4, color: '#6f93a3' },
+  clump: { name: 'clump', hp: 26, speed: 38, r: 20, tips: 9, mess: 5, color: '#857c86', splits: ['bunny', 'bunny'] },
+  baron: { name: 'Lint Baron', hp: 400, speed: 21, r: 36, tips: 135, mess: 30, color: '#6b5a63', sheds: 'speck' },
+};
+const HINTS = {
+  3: 'Tumblers are fast. Slow them down with a Sticky Mat.',
+  5: 'Clumps break into two dust bunnies.',
+  7: "Damp lint can't be blown back, but static hits it twice as hard.",
+  10: 'The Lint Baron is coming, shedding specks as he goes.',
+  15: 'Final wave. Two Barons, and everything else.',
+};
+// Each group: [kind, how many, seconds between them, seconds before the group starts]
+const WAVES = [
+  [['speck', 10, .8, 0]],
+  [['speck', 8, .6, 0], ['bunny', 5, 1.1, 4]],
+  [['bunny', 8, .9, 0], ['tumbler', 4, .9, 6]],
+  [['speck', 24, .28, 0], ['bunny', 8, .9, 4]],
+  [['clump', 4, 2.2, 0], ['bunny', 8, .8, 5]],
+  [['tumbler', 16, .5, 0], ['clump', 3, 2, 4]],
+  [['damp', 7, 1.5, 0], ['speck', 20, .3, 5]],
+  [['clump', 8, 1.4, 0], ['tumbler', 10, .6, 6]],
+  [['damp', 10, 1.1, 0], ['bunny', 20, .45, 3]],
+  [['baron', 1, 1, 0], ['bunny', 12, .9, 4]],
+  [['tumbler', 28, .32, 0], ['damp', 8, 1.2, 4]],
+  [['clump', 16, .9, 0], ['speck', 36, .2, 4]],
+  [['damp', 18, .8, 0], ['tumbler', 18, .5, 4]],
+  [['baron', 1, 1, 0], ['clump', 14, .9, 3], ['damp', 10, 1, 8]],
+  [['baron', 2, 9, 0], ['tumbler', 24, .4, 5], ['clump', 14, .9, 6], ['damp', 14, .9, 10]],
+];
+
+/* ---------- game state ---------- */
+let state, hover = null, choosing = null, selected = null, speed = 1, paused = false, muted = false;
+
+function reset() {
+  state = { shine: 40, cash: 420, wave: 0, running: false, queue: [], time: 0, dust: [], gadgets: [], puffs: [], sparks: [], thumps: [], over: false, endless: false };
+  choosing = selected = null;
+  setPaused(false);
+  showInfo();
+  refresh();
+}
+
+const toughness = () => 1 + (state.wave - 1) * .1 + (state.wave - 1) ** 2 * .008 + Math.max(0, state.wave - LAST_WAVE) * .2;
+
+function spawn(kind, at = 0) {
+  const type = DUST[kind], hp = type.hp * toughness();
+  state.dust.push({ kind, type, hp, maxHp: hp, at, slow: 1, wobble: Math.random() * TAU, shed: 3, flash: 0, gone: false, ...pointAt(at) });
+}
+
+function startWave() {
+  if (state.running || state.over || paused || !$('overlay').hidden) return;
+  state.wave++;
+  state.running = true;
+  state.time = 0;
+  const extra = Math.max(0, state.wave - LAST_WAVE);
+  const groups = WAVES[extra ? 10 + (extra - 1) % 5 : state.wave - 1];
+  state.queue = groups.flatMap(([kind, count, gap, delay]) =>
+    Array.from({ length: count + Math.floor(count * extra * .15) }, (_, i) => ({ kind, time: delay + i * gap }))).sort((a, b) => a.time - b.time);
+  showInfo();
+  refresh();
+}
+
+function endWave() {
+  state.running = false;
+  state.cash += 50 + state.wave * 8;
+  refresh();
+  showInfo();
+  if (state.wave === LAST_WAVE && !state.endless) {
+    state.endless = true;
+    beep(660, .3);
+    overlay('Spotless!', `The register is safe, with ${state.shine} shine left. Opening time can wait: keep sweeping for as long as you can.`, 'Keep sweeping', () => {});
+  }
+}
+
+function hurt(d, amount, flash = true) {
+  if (d.gone) return;
+  d.hp -= amount;
+  if (flash) d.flash = .1;
+  if (d.hp > 0) return;
+  d.gone = true;
+  state.cash += d.type.tips;
+  burst(d.x, d.y, d.type.color, d.type.r);
+  beep(d.kind === 'baron' ? 90 : 300 + Math.random() * 120, d.kind === 'baron' ? .5 : .05);
+  d.type.splits?.forEach((kind, i) => spawn(kind, Math.max(0, d.at - i * 18)));
+  refresh();
+}
+
+function burst(x, y, color, size) {
+  for (let i = 0; i < 6; i++) {
+    const a = Math.random() * TAU, v = 20 + Math.random() * 50;
+    state.puffs.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: .45, max: .45, r: size * .4, color });
+  }
+}
+
+/* ---------- gadget behaviour ---------- */
+const stat = (t, key) => {
+  const base = GADGETS[t.kind][key];
+  if (key === 'damage') return base * 1.75 ** (t.level - 1);
+  if (key === 'range') return base * (1 + .1 * (t.level - 1));
+  if (key === 'wait') return base * .85 ** (t.level - 1);
+  if (key === 'jumps') return base + (t.level - 1) * 2;
+  return base;
+};
+const upgradeCost = t => Math.round(GADGETS[t.kind].cost * (t.level === 1 ? .9 : 1.6) / 10) * 10;
+const inRange = (t, d, range = stat(t, 'range')) => !d.gone && Math.hypot(d.x - t.x, d.y - t.y) <= range + d.type.r;
+const furthest = list => list.reduce((best, d) => (!best || d.at > best.at ? d : best), null);
+
+function work(t, dt) {
+  t.cool -= dt;
+  t.kick = Math.max(0, t.kick - dt * 5);
+  if (t.kind === 'vac') {
+    t.angle += dt * (2.1 + t.level * .35);
+    t.vx = t.x + Math.cos(t.angle) * stat(t, 'range');
+    t.vy = t.y + Math.sin(t.angle) * stat(t, 'range');
+    for (const d of state.dust) if (!d.gone && Math.hypot(d.x - t.vx, d.y - t.vy) < 24 + d.type.r) hurt(d, stat(t, 'damage') * dt * 3, false);
+    return;
+  }
+  const targets = state.dust.filter(d => inRange(t, d));
+  if (t.kind === 'mat') for (const d of targets) d.slow = Math.min(d.slow, stat(t, 'slow') - (t.level - 1) * .07);
+  if (t.cool > 0 || !targets.length) return;
+  t.cool = stat(t, 'wait');
+  t.kick = 1;
+  const damage = stat(t, 'damage');
+
+  if (t.kind === 'mat') targets.forEach(d => hurt(d, damage));
+  if (t.kind === 'woofer') {
+    state.thumps.push({ x: t.x, y: t.y, range: stat(t, 'range'), life: .35, max: .35 });
+    targets.forEach(d => hurt(d, damage));
+    beep(70, .16);
+  }
+  if (t.kind === 'duster') {
+    const d = furthest(targets);
+    t.angle = Math.atan2(d.y - t.y, d.x - t.x);
+    for (let i = 1; i < 6; i++) state.puffs.push({ x: t.x + (d.x - t.x) * i / 6, y: t.y + (d.y - t.y) * i / 6, vx: Math.cos(t.angle) * 60, vy: Math.sin(t.angle) * 60, life: .22, max: .22, r: 3 + i, color: '#eaf6f2' });
+    if (d.kind !== 'damp') d.at = Math.max(0, d.at - (d.kind === 'baron' ? 1 : 4));
+    hurt(d, damage);
+  }
+  if (t.kind === 'coil') {
+    const hit = [];
+    let from = { x: t.x, y: t.y - 12 }, next = furthest(targets);
+    while (next && hit.length < stat(t, 'jumps')) {
+      hit.push(next);
+      state.sparks.push({ from, to: { x: next.x, y: next.y }, life: .16 });
+      hurt(next, damage * (next.kind === 'damp' ? 2 : 1));
+      from = { x: next.x, y: next.y };
+      next = state.dust.filter(d => !d.gone && !hit.includes(d) && Math.hypot(d.x - from.x, d.y - from.y) < 85)
+        .sort((a, b) => Math.hypot(a.x - from.x, a.y - from.y) - Math.hypot(b.x - from.x, b.y - from.y))[0];
+    }
+    beep(900, .04);
+  }
+}
+
+function step(dt) {
+  if (state.over) return;
+  if (state.running) {
+    state.time += dt;
+    while (state.queue.length && state.queue[0].time <= state.time) spawn(state.queue.shift().kind);
+  }
+  for (const d of state.dust) d.slow = 1;
+  for (const t of state.gadgets) work(t, dt);
+  for (const d of [...state.dust]) {
+    if (d.gone) continue;
+    d.at += d.type.speed * d.slow * dt;
+    d.wobble += dt * 7 * d.slow;
+    d.flash -= dt;
+    Object.assign(d, pointAt(d.at));
+    if (d.type.sheds && (d.shed -= dt) <= 0) { d.shed = 3; spawn(d.type.sheds, d.at + 20); }
+    if (d.at >= trailLength) {
+      d.gone = true;
+      state.shine = Math.max(0, state.shine - d.type.mess);
+      beep(130, .15);
+      refresh();
+    }
+  }
+  state.dust = state.dust.filter(d => !d.gone);
+  for (const p of state.puffs) { p.x += p.vx * dt; p.y += p.vy * dt; }
+  for (const key of ['puffs', 'sparks', 'thumps']) state[key] = state[key].filter(e => (e.life -= dt) > 0);
+
+  if (state.shine <= 0) {
+    state.over = true;
+    overlay('Buried in dust', `The register got clogged on wave ${state.wave}. Try mixing gadgets: slow the dust down, then hit it as a group.`, 'Try again', reset);
+  } else if (state.running && !state.queue.length && !state.dust.length) endWave();
+}
+
+/* ---------- sound ---------- */
+let audio, lastBeep = 0;
+function beep(pitch, length) {
+  if (muted || !audio || audio.currentTime - lastBeep < .03) return;
+  lastBeep = audio.currentTime;
+  const o = audio.createOscillator(), v = audio.createGain();
+  o.type = 'triangle';
+  o.frequency.setValueAtTime(pitch, audio.currentTime);
+  o.frequency.exponentialRampToValueAtTime(pitch * .6, audio.currentTime + length);
+  v.gain.setValueAtTime(.07, audio.currentTime);
+  v.gain.exponentialRampToValueAtTime(.001, audio.currentTime + length);
+  o.connect(v).connect(audio.destination);
+  o.start();
+  o.stop(audio.currentTime + length);
+}
+
+/* ---------- drawing ---------- */
+function circle(c, x, y, r, color) { c.fillStyle = color; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); }
+function box(c, x, y, w, h, r, color) { c.fillStyle = color; c.beginPath(); c.roundRect(x, y, w, h, r); c.fill(); }
+
+const floor = document.createElement('canvas');
+floor.width = W; floor.height = H;
+{
+  const c = floor.getContext('2d');
+  for (let x = 0; x < W; x += 48) for (let y = 0; y < H; y += 48) {
+    c.fillStyle = (x + y) / 48 % 2 ? '#3d6660' : '#426d66';
+    c.fillRect(x, y, 48, 48);
+  }
+  c.lineJoin = c.lineCap = 'round';
+  for (const [width, color] of [[TRAIL * 2 + 6, '#335650'], [TRAIL * 2, '#c2b28c'], [TRAIL * 2 - 14, '#cdbf9b']]) {
+    c.lineWidth = width; c.strokeStyle = color; c.beginPath();
+    TRAIL_POINTS.forEach(([x, y]) => c.lineTo(x, y));
+    c.stroke();
+  }
+  const covers = ['#e8694a', '#f0b03f', '#7fd1ae', '#5b8fb0', '#f4ead2', '#b5566b'];
+  SHELVES.forEach(([x, y, w, h], n) => {
+    box(c, x + 5, y + 7, w, h, 6, 'rgb(0 0 0 / .25)');
+    box(c, x, y, w, h, 6, '#5a4332');
+    box(c, x + 5, y + 5, w - 10, h - 10, 3, '#73573f');
+    for (let row = y + 11, i = n; row + 20 < y + h; row += 25) for (let col = x + 10; col + 13 < x + w - 5; col += 17, i++) {
+      box(c, col, row, 13, 19, 2, covers[(i * 7 + n) % covers.length]);
+      c.fillStyle = 'rgb(255 255 255 / .35)'; c.fillRect(col + 3, row + 3, 7, 3);
+    }
+  });
+  const [x, y, w, h] = REGISTER;
+  box(c, x + 5, y + 7, w, h, 8, 'rgb(0 0 0 / .25)');
+  box(c, x, y, w, h, 8, '#d9cfb8');
+  box(c, x + 12, y + 10, w - 24, 24, 4, '#1d3138');
+  c.fillStyle = '#7fd1ae'; c.font = 'bold 14px monospace'; c.textAlign = 'center'; c.fillText('CLOSED', x + w / 2, y + 27);
+  for (let i = 0; i < 8; i++) box(c, x + 15 + i % 4 * 17, y + 42 + (i >> 2) * 12, 12, 8, 2, i === 7 ? '#e8694a' : '#8d8676');
+}
+
+function drawGadget(c, t) {
+  c.save();
+  c.translate(t.x, t.y);
+  circle(c, 2, 4, 18, 'rgb(0 0 0 / .25)');
+  const k = t.kick ?? 0;
+  if (t.kind === 'duster') {
+    c.rotate(t.angle ?? -.6);
+    box(c, -17 - k * 3, -9, 27, 18, 5, '#e8694a'); box(c, -11 - k * 3, -9, 6, 18, 0, '#f4ead2');
+    box(c, 10 - k * 3, -5, 6, 10, 2, '#ddd'); box(c, 16 - k * 3, -2, 9, 4, 1, '#f0b03f');
+  } else if (t.kind === 'mat') {
+    c.rotate(Math.PI / 4);
+    box(c, -15, -15, 30, 30, 4, '#f0b03f'); box(c, -10, -10, 20, 20, 3, k > .2 ? '#fff0c0' : '#f7d27f');
+    circle(c, 0, 0, 5, '#b97d1c');
+  } else if (t.kind === 'coil') {
+    box(c, -14, 4, 28, 12, 4, '#1d3138');
+    for (let i = 0; i < 4; i++) box(c, -9 + i, 2 - i * 5, 18 - i * 2, 4, 2, '#c97b4a');
+    circle(c, 0, -17, 6 + k * 2, k > .2 ? '#fff' : '#9fdcf0');
+  } else if (t.kind === 'vac') {
+    box(c, -13, -13, 26, 26, 5, '#1d3138'); box(c, -7, -7, 14, 9, 2, '#7fd1ae');
+  } else {
+    box(c, -17, -17, 34, 34, 6, '#2b2430'); circle(c, 0, 0, 13 + k * 2, '#5d4f66'); circle(c, 0, 0, 6 + k * 2, '#e8694a');
+  }
+  c.restore();
+  if (t.kind === 'vac') {
+    const x = t.vx ?? t.x + 12, y = t.vy ?? t.y + 10, small = t.vx === undefined;
+    circle(c, x + 2, y + 3, small ? 8 : 16, 'rgb(0 0 0 / .25)'); circle(c, x, y, small ? 8 : 16, '#f4ead2');
+    circle(c, x, y, small ? 4 : 9, '#c9c0ae'); circle(c, x, y - (small ? 0 : 3), small ? 1.5 : 3, '#e8694a');
+  }
+  for (let i = 1; i < (t.level ?? 1); i++) circle(c, t.x - 12 + i * 8, t.y + 23, 3, '#f0b03f');
+}
+
+function drawDust(d) {
+  const { r, color } = d.type, hop = Math.abs(Math.sin(d.wobble)) * (d.kind === 'bunny' ? 5 : 2);
+  g.save();
+  g.translate(d.x, d.y);
+  g.fillStyle = 'rgb(0 0 0 / .2)'; g.beginPath(); g.ellipse(0, r * .8, r, r * .35, 0, 0, TAU); g.fill();
+  g.translate(0, -hop);
+  const fill = d.flash > 0 ? '#fff' : color;
+  if (d.kind === 'bunny') for (const s of [-1, 1]) { g.fillStyle = fill; g.beginPath(); g.ellipse(s * 5, -r - 3, 3.5, 9, s * .25, 0, TAU); g.fill(); }
+  // fluffy outline: a ring of small tufts around the body
+  const tufts = Math.round(r * .7) + 4, spin = d.kind === 'tumbler' ? d.wobble : 0;
+  for (let i = 0; i < tufts; i++) circle(g, Math.cos(i / tufts * TAU + spin) * r * .72, Math.sin(i / tufts * TAU + spin) * r * .72, r * (i % 2 ? .42 : .32), fill);
+  circle(g, 0, 0, r * .85, fill);
+  for (const s of [-1, 1]) { circle(g, s * r * .33, -r * .1, r * .2, '#fff'); circle(g, s * r * .33 + 1, -r * .06, r * .1, '#1d2326'); }
+  if (d.kind === 'baron') {
+    box(g, -20, -r - 26, 40, 22, 3, '#2b2430'); box(g, -30, -r - 7, 60, 6, 3, '#2b2430'); box(g, -20, -r - 13, 40, 5, 0, '#e8694a');
+    g.strokeStyle = '#2b2430'; g.lineWidth = 4; g.beginPath(); g.moveTo(-14, 11); g.quadraticCurveTo(0, 3, 14, 11); g.stroke();
+  }
+  if (d.kind === 'damp') circle(g, r * .7, -r * .7, 3, '#bfe3f0');
+  g.restore();
+  if (d.hp < d.maxHp && d.maxHp > 8) {
+    box(g, d.x - r, d.y - r - 12, r * 2, 4, 2, '#1d3138');
+    box(g, d.x - r, d.y - r - 12, r * 2 * Math.max(0, d.hp / d.maxHp), 4, 2, '#f0b03f');
+  }
+}
+
+function ring(x, y, range, ok = true) {
+  g.fillStyle = ok ? 'rgb(127 209 174 / .18)' : 'rgb(232 105 74 / .25)';
+  g.strokeStyle = ok ? '#7fd1ae' : '#e8694a'; g.lineWidth = 2;
+  g.beginPath(); g.arc(x, y, range, 0, TAU); g.fill(); g.stroke();
+}
+
+function draw() {
+  g.drawImage(floor, 0, 0);
+  if (selected) ring(selected.x, selected.y, stat(selected, 'range'));
+  for (const t of state.gadgets) if (t.kind === 'mat') circle(g, t.x, t.y, stat(t, 'range'), 'rgb(240 176 63 / .1)');
+  for (const e of state.thumps) { g.strokeStyle = `rgb(244 234 210 / ${e.life / e.max})`; g.lineWidth = 6; g.beginPath(); g.arc(e.x, e.y, e.range * (1 - e.life / e.max), 0, TAU); g.stroke(); }
+  state.dust.forEach(drawDust);
+  state.gadgets.forEach(t => drawGadget(g, t));
+  for (const p of state.puffs) { g.globalAlpha = p.life / p.max * .8; circle(g, p.x, p.y, p.r, p.color); }
+  g.globalAlpha = 1;
+  g.strokeStyle = '#d8f6ff'; g.lineWidth = 3;
+  for (const { from, to } of state.sparks) {
+    g.beginPath(); g.moveTo(from.x, from.y);
+    for (let i = 1; i < 4; i++) g.lineTo(from.x + (to.x - from.x) * i / 4 + Math.random() * 14 - 7, from.y + (to.y - from.y) * i / 4 + Math.random() * 14 - 7);
+    g.lineTo(to.x, to.y); g.stroke();
+  }
+  if (choosing && hover) {
+    ring(hover.x, hover.y, GADGETS[choosing].range, canPlace(hover.x, hover.y));
+    g.globalAlpha = .75; drawGadget(g, { kind: choosing, ...hover }); g.globalAlpha = 1;
+  }
+}
+
+/* ---------- controls ---------- */
+const canPlace = (x, y) => x > 20 && x < W - 20 && y > 20 && y < H - 20
+  && distanceToTrail(x, y) > TRAIL + 16
+  && ![...SHELVES, REGISTER].some(r => nearRect(x, y, r, 14))
+  && !state.gadgets.some(t => Math.hypot(t.x - x, t.y - y) < 38);
+
+function choose(kind) {
+  if (state.cash < GADGETS[kind].cost) return;
+  choosing = choosing === kind ? null : kind;
+  selected = null;
+  showInfo();
+  refresh();
+}
+
+function refresh() {
+  $('shine').textContent = state.shine;
+  $('cash').textContent = '$' + state.cash;
+  $('wave').textContent = state.endless ? state.wave : `${state.wave} / ${LAST_WAVE}`;
+  $('start').disabled = state.running || state.over || paused;
+  for (const b of document.querySelectorAll('.tool')) {
+    b.disabled = state.cash < GADGETS[b.dataset.kind].cost;
+    b.setAttribute('aria-pressed', choosing === b.dataset.kind);
+  }
+  const up = $('upgrade');
+  if (up && selected) up.disabled = selected.level === 3 || state.cash < upgradeCost(selected);
+}
+
+function showInfo() {
+  const info = $('info');
+  if (selected) {
+    const max = selected.level === 3, refund = Math.round(selected.spent * .7);
+    info.innerHTML = `<strong>${GADGETS[selected.kind].name}, level ${selected.level}</strong><p>${GADGETS[selected.kind].text}</p>
+      <div class="row"><button id="upgrade" type="button">${max ? 'Fully upgraded' : `Upgrade $${upgradeCost(selected)}`}</button><button id="sell" type="button">Sell $${refund}</button></div>`;
+    $('upgrade').onclick = () => {
+      const cost = upgradeCost(selected);
+      if (selected.level === 3 || state.cash < cost) return;
+      state.cash -= cost; selected.spent += cost; selected.level++;
+      beep(520, .12); showInfo(); refresh();
+    };
+    $('sell').onclick = () => {
+      state.cash += refund;
+      state.gadgets = state.gadgets.filter(t => t !== selected);
+      selected = null; showInfo(); refresh();
+    };
+    refresh();
+  } else if (choosing) info.innerHTML = `<strong>${GADGETS[choosing].name}</strong><p>Click a clear spot on the floor, off the trail. Press Esc to cancel.</p>`;
+  else if (state.running) info.innerHTML = `<strong>Wave ${state.wave}</strong><p>${HINTS[state.wave] ?? 'Click a gadget on the floor to upgrade or sell it.'}</p>`;
+  else info.innerHTML = `<strong>Ready for wave ${state.wave + 1}?</strong><p>${HINTS[state.wave + 1] ?? 'Pick a gadget and place it beside the trail. Corners are good spots.'}</p>`;
+}
+
+function overlay(title, text, button, action) {
+  $('o-title').textContent = title; $('o-text').textContent = text; $('o-button').textContent = button;
+  $('overlay').hidden = false;
+  $('o-button').onclick = () => { $('overlay').hidden = true; audio ??= new AudioContext(); action(); refresh(); };
+  $('o-button').focus();
+}
+
+function setPaused(value) { paused = value; $('pause').textContent = paused ? 'Resume' : 'Pause'; }
+
+const position = event => {
+  const r = board.getBoundingClientRect();
+  return { x: (event.clientX - r.left) * W / r.width, y: (event.clientY - r.top) * H / r.height };
+};
+board.addEventListener('pointermove', event => { hover = position(event); });
+board.addEventListener('pointerleave', () => { hover = null; });
+board.addEventListener('click', event => {
+  const { x, y } = position(event);
+  if (choosing) {
+    const { cost } = GADGETS[choosing];
+    if (!canPlace(x, y) || state.cash < cost) return;
+    state.cash -= cost;
+    state.gadgets.push({ kind: choosing, x, y, level: 1, cool: 0, kick: 0, angle: 0, spent: cost });
+    beep(420, .08);
+    if (!event.shiftKey || state.cash < cost) choosing = null; // hold Shift to keep placing
+  } else selected = state.gadgets.find(t => Math.hypot(t.x - x, t.y - y) < 22) ?? null;
+  showInfo();
+  refresh();
+});
+
+Object.entries(GADGETS).forEach(([kind, { name, cost, text }], i) => {
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'tool'; b.dataset.kind = kind;
+  b.innerHTML = `<canvas width="76" height="76"></canvas><b>${i + 1}. ${name}</b><b class="price">$${cost}</b><span>${text}</span>`;
+  const c = b.firstChild.getContext('2d');
+  c.scale(1.6, 1.6);
+  drawGadget(c, { kind, x: 23, y: 23 });
+  b.onclick = event => {
+    choose(kind);
+    if (event.detail) b.blur(); // after a mouse click, so Space starts the wave instead of clicking this again
+  };
+  $('tools').append(b);
+});
+
+$('start').onclick = startWave;
+$('pause').onclick = () => { setPaused(!paused); refresh(); };
+$('speed').onclick = () => { speed = speed === 3 ? 1 : speed + 1; $('speed').textContent = `Speed ${speed}x`; };
+$('sound').onclick = () => { muted = !muted; $('sound').textContent = muted ? 'Sound off' : 'Sound on'; };
+document.addEventListener('keydown', event => {
+  if (event.ctrlKey || event.metaKey || event.altKey || !$('overlay').hidden) return;
+  const kind = Object.keys(GADGETS)[Number(event.key) - 1];
+  if (kind) choose(kind);
+  if (event.key === 'Escape') { choosing = selected = null; showInfo(); refresh(); }
+  if (event.key === ' ' && event.target.tagName !== 'BUTTON') { event.preventDefault(); startWave(); }
+});
+
+let last = performance.now();
+function frame(now) {
+  // Small fixed-size steps keep fast dust from skipping past gadgets at 3x speed.
+  let left = Math.min(.1, (now - last) / 1000) * speed;
+  last = now;
+  if (!paused && $('overlay').hidden) for (; left > 0; left -= 1 / 60) step(Math.min(left, 1 / 60));
+  draw();
+  requestAnimationFrame(frame);
+}
+
+reset();
+overlay('The store is closed', 'The lights are off, and the dust bunnies are heading for the register. Place cleaning gadgets beside the trail and stop them before the shine runs out.', 'Start the night shift', () => {});
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
